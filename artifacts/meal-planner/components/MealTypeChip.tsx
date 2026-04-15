@@ -4,7 +4,9 @@ import { MealType } from "@/types";
 import { useColors } from "@/hooks/useColors";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
-const ICONS: Record<MealType, string> = {
+type MCIconName = React.ComponentProps<typeof MaterialCommunityIcons>["name"];
+
+const ICONS: Record<MealType, MCIconName> = {
   breakfast: "weather-sunny",
   lunch: "silverware-fork-knife",
   dinner: "weather-night",
@@ -32,7 +34,7 @@ export function MealTypeChip({ type, size = "md" }: Props) {
   return (
     <View style={[styles.chip, { backgroundColor: bg, borderRadius: colors.radius / 2 }]}>
       <MaterialCommunityIcons
-        name={ICONS[type] as any}
+        name={ICONS[type]}
         size={isSmall ? 12 : 14}
         color={text}
       />

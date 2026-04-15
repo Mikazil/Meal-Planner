@@ -19,19 +19,37 @@ import { WaterRing } from "@/components/WaterRing";
 
 const QUICK_AMOUNTS = [150, 250, 350, 500];
 
+function formatDateLabel(dateStr: string, i: number): string {
+  if (i === 0) return "Today";
+  if (i === 1) return "Yesterday";
+  const d = new Date(dateStr + "T00:00:00");
+  return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
 export default function WaterScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { todayTotalMl, todayProgress, settings, addWater, removeLastEntry, updateDailyGoal, getTodayEntries } = useWater();
+  const {
+    todayTotalMl,
+    todayProgress,
+    settings,
+    addWater,
+    removeLastEntry,
+    updateDailyGoal,
+    getTodayEntries,
+    getHistory,
+  } = useWater();
 
   const [customAmount, setCustomAmount] = useState("");
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(settings.dailyGoalMl.toString());
+  const [showHistory, setShowHistory] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const botPad = Platform.OS === "web" ? 34 : 0;
 
   const todayEntries = getTodayEntries();
+  const history = getHistory(7);
 
   const handleAddCustom = async () => {
     const ml = parseInt(customAmount, 10);
@@ -211,6 +229,61 @@ export default function WaterScreen() {
       )}
 
       <View style={styles.section}>
+        <Pressable
+          onPress={() => setShowHistory(!showHistory)}
+          style={styles.sectionHeaderRow}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
+            7-day history
+          </Text>
+          <MaterialCommunityIcons
+            name={showHistory ? "chevron-up" : "chevron-down"}
+            size={20}
+            color={colors.mutedForeground}
+          />
+        </Pressable>
+
+        {showHistory && (
+          <View style={[styles.historyList, { backgroundColor: colors.card, borderRadius: colors.radius }]}>
+            {history.map((day, i) => (
+              <View
+                key={day.date}
+                style={[
+                  styles.historyRow,
+                  i < history.length - 1 && { borderBottomWidth: 1, borderBottomColor: colors.border },
+                ]}
+              >
+                <View style={styles.historyLeft}>
+                  <Text style={[styles.historyDate, { color: colors.foreground, fontFamily: "Inter_500Medium" }]}>
+                    {formatDateLabel(day.date, i)}
+                  </Text>
+                  <Text style={[styles.historyEntries, { color: colors.mutedForeground, fontFamily: "Inter_400Regular" }]}>
+                    {day.entryCount} {day.entryCount === 1 ? "entry" : "entries"}
+                  </Text>
+                </View>
+                <View style={styles.historyRight}>
+                  <View style={[styles.historyBarBg, { backgroundColor: colors.waterContainer }]}>
+                    <View
+                      style={[
+                        styles.historyBarFill,
+                        {
+                          backgroundColor: day.progress >= 1 ? colors.primary : colors.water,
+                          width: `${Math.round(day.progress * 100)}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.historyMl, { color: day.progress >= 1 ? colors.primary : colors.water, fontFamily: "Inter_600SemiBold" }]}>
+                    {day.totalMl}ml
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      <View style={styles.section}>
         <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
           Daily goal
         </Text>
@@ -320,6 +393,31 @@ const styles = StyleSheet.create({
   logList: { overflow: "hidden" },
   logItem: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 12 },
   logAmount: { fontSize: 15 },
+  historyList: { overflow: "hidden" },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  historyLeft: { gap: 2, flex: 1 },
+  historyDate: { fontSize: 14 },
+  historyEntries: { fontSize: 12 },
+  historyRight: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, justifyContent: "flex-end" },
+  historyBarBg: {
+    height: 6,
+    borderRadius: 3,
+    flex: 1,
+    overflow: "hidden",
+    maxWidth: 80,
+  },
+  historyBarFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  historyMl: { fontSize: 13, minWidth: 50, textAlign: "right" },
   goalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 16 },
   goalValue: { fontSize: 16 },
   goalEditRow: { flexDirection: "row", alignItems: "center", gap: 10 },

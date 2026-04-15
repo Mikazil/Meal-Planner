@@ -17,7 +17,7 @@ import { useMealPlan } from "@/context/MealPlanContext";
 import { useWater } from "@/context/WaterContext";
 import { NextMealCard } from "@/components/NextMealCard";
 import { WaterRing } from "@/components/WaterRing";
-import { DAY_FULL_LABELS, MEAL_TYPE_LABELS, MEAL_TYPE_ORDER } from "@/types";
+import { DAY_FULL_LABELS, DayOfWeek, MEAL_TYPE_LABELS, MEAL_TYPE_ORDER } from "@/types";
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -26,8 +26,8 @@ export default function HomeScreen() {
   const { getNextMeal, getMealsForDay, isTodayCookDay, loading } = useMealPlan();
   const { todayTotalMl, todayProgress, settings, addWater } = useWater();
 
-  const today = new Date().getDay();
-  const todayMeals = getMealsForDay(today as any);
+  const today = new Date().getDay() as DayOfWeek;
+  const todayMeals = getMealsForDay(today);
   const todayIsCookDay = isTodayCookDay();
   const nextMeal = getNextMeal();
   const todayLabel = DAY_FULL_LABELS[today];

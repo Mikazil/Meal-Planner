@@ -9,6 +9,13 @@ import {
   todayDateString,
 } from "@/services/storage";
 
+export interface DayHistory {
+  date: string;
+  totalMl: number;
+  entryCount: number;
+  progress: number;
+}
+
 interface WaterContextValue {
   entries: WaterEntry[];
   settings: WaterSettings;
@@ -19,6 +26,7 @@ interface WaterContextValue {
   removeLastEntry: () => Promise<void>;
   updateDailyGoal: (ml: number) => Promise<void>;
   getTodayEntries: () => WaterEntry[];
+  getHistory: (days?: number) => DayHistory[];
 }
 
 const WaterContext = createContext<WaterContextValue | null>(null);
@@ -71,6 +79,25 @@ export function WaterProvider({ children }: { children: React.ReactNode }) {
     await saveWaterSettings(updated);
   }, []);
 
+  const getHistory = useCallback((days: number = 7): DayHistory[] => {
+    const result: DayHistory[] = [];
+    const today = new Date();
+    for (let i = 0; i < days; i++) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const dateStr = d.toISOString().split("T")[0] as string;
+      const dayEntries = entries.filter((e) => e.date === dateStr);
+      const totalMl = dayEntries.reduce((sum, e) => sum + e.amount, 0);
+      result.push({
+        date: dateStr,
+        totalMl,
+        entryCount: dayEntries.length,
+        progress: Math.min(totalMl / settings.dailyGoalMl, 1),
+      });
+    }
+    return result;
+  }, [entries, settings.dailyGoalMl]);
+
   return (
     <WaterContext.Provider value={{
       entries,
@@ -82,6 +109,7 @@ export function WaterProvider({ children }: { children: React.ReactNode }) {
       removeLastEntry,
       updateDailyGoal,
       getTodayEntries,
+      getHistory,
     }}>
       {children}
     </WaterContext.Provider>

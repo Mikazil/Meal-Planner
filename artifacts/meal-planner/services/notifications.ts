@@ -1,6 +1,6 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
-import { MealEntry, NotificationSettings } from "@/types";
+import { MealEntry, DayOfWeek, NotificationSettings } from "@/types";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -26,8 +26,15 @@ export async function cancelAllScheduledNotifications(): Promise<void> {
 }
 
 function parseTime(timeStr: string): { hour: number; minute: number } {
-  const [h, m] = timeStr.split(":").map(Number);
-  return { hour: h ?? 0, minute: m ?? 0 };
+  const parts = timeStr.split(":");
+  const hour = parseInt(parts[0] ?? "0", 10);
+  const minute = parseInt(parts[1] ?? "0", 10);
+  return { hour: isNaN(hour) ? 0 : hour, minute: isNaN(minute) ? 0 : minute };
+}
+
+function timeToMinutes(timeStr: string): number {
+  const { hour, minute } = parseTime(timeStr);
+  return hour * 60 + minute;
 }
 
 export async function scheduleNotificationsForMeals(
@@ -35,51 +42,64 @@ export async function scheduleNotificationsForMeals(
   settings: NotificationSettings
 ): Promise<void> {
   if (Platform.OS === "web") return;
-  if (!settings.enabled) return;
 
   await cancelAllScheduledNotifications();
+
+  if (!settings.enabled) return;
 
   for (const meal of meals) {
     if (!meal.notificationEnabled) continue;
 
     const { hour, minute } = parseTime(meal.time);
-    const dayOfWeek = meal.dayOfWeek + 1;
+    const weekday = meal.dayOfWeek + 1;
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `Time to eat!`,
+        title: "Time to eat!",
         body: `${meal.name} — ${meal.time}`,
         data: { mealId: meal.id, type: "meal" },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday: dayOfWeek,
+        weekday,
         hour,
         minute,
       },
     });
+  }
 
-    if (meal.isCookDay) {
-      const cookMinutesBeforeMs = settings.cookReminderMinutesBefore * 60 * 1000;
-      const mealMs = hour * 60 * 60 * 1000 + minute * 60 * 1000;
-      const cookMs = mealMs - cookMinutesBeforeMs;
-      if (cookMs < 0) continue;
-      const cookHour = Math.floor(cookMs / (60 * 60 * 1000));
-      const cookMinute = Math.floor((cookMs % (60 * 60 * 1000)) / 60000);
+  const days: DayOfWeek[] = [0, 1, 2, 3, 4, 5, 6];
+  for (const day of days) {
+    const cookMealsThisDay = meals.filter(
+      (m) => m.dayOfWeek === day && m.isCookDay && m.notificationEnabled
+    );
 
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: `Cooking reminder`,
-          body: `Time to prepare ${meal.name}!`,
-          data: { mealId: meal.id, type: "cook" },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-          weekday: dayOfWeek,
-          hour: cookHour,
-          minute: cookMinute,
-        },
-      });
-    }
+    if (cookMealsThisDay.length === 0) continue;
+
+    const earliestMeal = cookMealsThisDay.reduce((best, m) =>
+      timeToMinutes(m.time) < timeToMinutes(best.time) ? m : best
+    );
+
+    const mealMinutes = timeToMinutes(earliestMeal.time);
+    const cookMinutes = mealMinutes - settings.cookReminderMinutesBefore;
+    if (cookMinutes < 0) continue;
+
+    const cookHour = Math.floor(cookMinutes / 60);
+    const cookMinute = cookMinutes % 60;
+    const weekday = day + 1;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Cooking reminder",
+        body: `Time to prepare ${earliestMeal.name}!`,
+        data: { mealId: earliestMeal.id, type: "cook" },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+        weekday,
+        hour: cookHour,
+        minute: cookMinute,
+      },
+    });
   }
 }

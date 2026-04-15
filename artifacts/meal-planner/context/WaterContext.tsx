@@ -7,6 +7,7 @@ import {
   saveWaterSettings,
   generateId,
   todayDateString,
+  localDateString,
 } from "@/services/storage";
 
 export interface DayHistory {
@@ -85,7 +86,7 @@ export function WaterProvider({ children }: { children: React.ReactNode }) {
     for (let i = 0; i < days; i++) {
       const d = new Date(today);
       d.setDate(today.getDate() - i);
-      const dateStr = d.toISOString().split("T")[0] as string;
+      const dateStr = localDateString(d);
       const dayEntries = entries.filter((e) => e.date === dateStr);
       const totalMl = dayEntries.reduce((sum, e) => sum + e.amount, 0);
       result.push({

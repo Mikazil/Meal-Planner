@@ -17,7 +17,8 @@ import { useColors } from "@/hooks/useColors";
 import { useWater } from "@/context/WaterContext";
 import { WaterRing } from "@/components/WaterRing";
 
-const QUICK_AMOUNTS = [150, 250, 350, 500];
+const GLASS_ML = 250;
+const QUICK_AMOUNTS = [GLASS_ML, 350, 500, 750];
 
 function formatDateLabel(dateStr: string, i: number): string {
   if (i === 0) return "Today";
@@ -127,8 +128,27 @@ export default function WaterScreen() {
         <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: "Inter_600SemiBold" }]}>
           Quick add
         </Text>
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            addWater(GLASS_ML);
+          }}
+          style={({ pressed }) => [
+            styles.glassBtn,
+            {
+              backgroundColor: colors.water,
+              borderRadius: colors.radius,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
+        >
+          <MaterialCommunityIcons name="cup-water" size={26} color="#fff" />
+          <Text style={[styles.glassBtnText, { fontFamily: "Inter_700Bold" }]}>
+            + 1 glass  ({GLASS_ML}ml)
+          </Text>
+        </Pressable>
         <View style={styles.quickGrid}>
-          {QUICK_AMOUNTS.map((ml) => (
+          {QUICK_AMOUNTS.slice(1).map((ml) => (
             <Pressable
               key={ml}
               onPress={() => {
